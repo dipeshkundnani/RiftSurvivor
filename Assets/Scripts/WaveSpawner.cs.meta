@@ -1,0 +1,18 @@
+fileFormatVersion: 2
+guid: 23153bb83dbdbaf4ab1676db3a9f8912
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - crawlerPrefab: {instanceID: 0}
+  - spitterPrefab: {instanceID: 0}
+  - brutePrefab: {instanceID: 0}
+  - wardenPrefab: {instanceID: 0}
+  - player: {instanceID: 0}
+  - timerText: {instanceID: 0}
+  - waveText: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
