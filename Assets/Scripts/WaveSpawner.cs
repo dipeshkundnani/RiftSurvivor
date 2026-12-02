@@ -9,10 +9,12 @@ public class WaveSpawner : MonoBehaviour
     public GameObject wardenPrefab;
     public GameObject titanPrefab;
     public Transform player;
+    public Camera cam;
     public TMP_Text timerText;
     public TMP_Text waveText;
 
     public float spawnRadius = 16f;
+    public float offscreenMargin = 0.06f;
     public float arenaHalf = 24f;
     public float minSpawnDistance = 12f;
     public float startInterval = 1.5f;
@@ -50,6 +52,7 @@ public class WaveSpawner : MonoBehaviour
             var ph = FindFirstObjectByType<PlayerHealth>();
             if (ph != null) player = ph.transform;
         }
+        if (cam == null) cam = Camera.main;
         if (timerText == null)
         {
             var go = GameObject.Find("TimerText");
@@ -135,14 +138,44 @@ public class WaveSpawner : MonoBehaviour
         }
     }
 
+    // Distance from the player to the farthest visible ground corner, so enemies appear just outside the view.
+    // On a wide landscape screen this is much larger than the old fixed ring.
+    float SpawnDistance()
+    {
+        if (cam == null || player == null) return spawnRadius;
+        var ground = new Plane(Vector3.up, Vector3.zero);
+        float far = 0f;
+        for (int i = 0; i < 4; i++)
+        {
+            Ray ray = cam.ViewportPointToRay(new Vector3(i % 2, i / 2, 0f));
+            float d;
+            if (!ground.Raycast(ray, out d)) continue;
+            Vector3 hit = ray.GetPoint(d) - player.position;
+            hit.y = 0f;
+            far = Mathf.Max(far, hit.magnitude);
+        }
+        return Mathf.Max(spawnRadius, far + 2f);
+    }
+
+    bool IsOnScreen(Vector3 p)
+    {
+        if (cam == null) return false;
+        Vector3 v = cam.WorldToViewportPoint(p);
+        return v.z > 0f
+            && v.x > -offscreenMargin && v.x < 1f + offscreenMargin
+            && v.y > -offscreenMargin && v.y < 1f + offscreenMargin;
+    }
+
     void SpawnOne(GameObject prefab, float minutes, bool isBoss, float height = 1f)
     {
         if (!isBoss && EnemyHealth.All.Count >= currentLimit) return;
 
-        for (int tries = 0; tries < 8; tries++)
+        float radius = SpawnDistance();
+
+        for (int tries = 0; tries < 12; tries++)
         {
             float a = Random.Range(0f, Mathf.PI * 2f);
-            Vector3 p = player.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * spawnRadius;
+            Vector3 p = player.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius;
             p.x = Mathf.Clamp(p.x, -arenaHalf, arenaHalf);
             p.z = Mathf.Clamp(p.z, -arenaHalf, arenaHalf);
             p.y = isBoss ? height : 1f;
@@ -150,6 +183,9 @@ public class WaveSpawner : MonoBehaviour
             Vector3 flat = p - player.position;
             flat.y = 0f;
             if (flat.magnitude < minSpawnDistance) continue;
+
+            // Enemies never pop in on screen. A boss insists for 8 tries, then accepts any spot so it always spawns.
+            if (IsOnScreen(p) && (!isBoss || tries < 8)) continue;
 
             var go = Instantiate(prefab, p, Quaternion.identity);
             if (isBoss) return;

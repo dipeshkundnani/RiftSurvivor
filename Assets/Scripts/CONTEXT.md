@@ -1,5 +1,7 @@
 # Rift Walker: Relic Survivor - CONTEXT (read first, every session)
 
+NEW DIRECTION (Nov 30, 2026): work is on branch rift-survivor-realms, see Assets/gamedevdirection.md (Cursed Realms: landscape, realms, Dimensional Camp). The Skill Vault grid is replaced by a vault of weapons and magic skills (opens anytime, game pauses, 10 s cooldown). Build order: landscape, vault, enemy setup, realms and bosses, camp. Sections below describe the previous concept until updated.
+
 Single source of truth for the game. Read it fully before any work, then read CHANGELOG.md in this folder. When a decision or day changes, confirm with the user, then update memory, this file and CHANGELOG.md.
 
 ## 1. Working rules

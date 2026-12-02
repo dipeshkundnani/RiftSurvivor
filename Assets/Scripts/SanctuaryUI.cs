@@ -11,6 +11,11 @@ public class SanctuaryUI : MonoBehaviour
     public Button closeButton;
     public Sprite rowSprite;
     public Sprite buttonSprite;
+
+    [Header("Landscape layout")]
+    public int columns = 2;
+    public float rowW = 860f;
+    public float colGap = 40f;
     readonly List<GameObject> spawned = new List<GameObject>();
 
     void Awake()
@@ -43,7 +48,7 @@ public class SanctuaryUI : MonoBehaviour
         var d = SaveManager.Data;
         shardsText.text = "GEMS  " + d.shards;
 
-        float rowH = 170f;
+        float rowH = 150f;
         float gap = 16f;
         int n = MetaUpgrades.All.Length;
 
@@ -53,21 +58,29 @@ public class SanctuaryUI : MonoBehaviour
             int lv = MetaUpgrades.Get(def.id);
             bool maxed = lv >= def.maxLevel;
             int cost = MetaUpgrades.Cost(def, lv);
-            float y = ((n - 1) * 0.5f - i) * (rowH + gap);
+            int cols = Mathf.Max(1, columns);
+            int rows = Mathf.CeilToInt(n / (float)cols);
+            int r = i / cols;
+            int c = i % cols;
+            int inRow = Mathf.Min(cols, n - r * cols);
+            float x = (c - (inRow - 1) * 0.5f) * (rowW + colGap);
+            float y = ((rows - 1) * 0.5f - r) * (rowH + gap);
+            float textW = rowW - 300f;
+            float textX = -rowW * 0.5f + 20f + textW * 0.5f;
 
-            var row = MakeImage("Row", listRoot, new Vector2(0f, y), new Vector2(940f, rowH), rowSprite);
+            var row = MakeImage("Row", listRoot, new Vector2(x, y), new Vector2(rowW, rowH), rowSprite);
             spawned.Add(row.gameObject);
 
             string title = def.name;
             if (def.maxLevel > 1) title += "   Lv " + lv + "/" + def.maxLevel;
             else if (maxed) title += "   OWNED";
 
-            MakeText(row.rectTransform, title, new Vector2(-170f, 36f), new Vector2(560f, 60f), 44,
+            MakeText(row.rectTransform, title, new Vector2(textX, 30f), new Vector2(textW, 60f), 44,
                 new Color32(255, 194, 74, 255), TextAlignmentOptions.Left);
-            MakeText(row.rectTransform, def.desc, new Vector2(-170f, -30f), new Vector2(560f, 60f), 32,
+            MakeText(row.rectTransform, def.desc, new Vector2(textX, -28f), new Vector2(textW, 60f), 32,
                 new Color32(244, 248, 255, 255), TextAlignmentOptions.Left);
 
-            var buy = MakeImage("Buy", row.rectTransform, new Vector2(330f, 0f), new Vector2(240f, 110f), buttonSprite);
+            var buy = MakeImage("Buy", row.rectTransform, new Vector2(rowW * 0.5f - 150f, 0f), new Vector2(240f, 110f), buttonSprite);
             var b = buy.gameObject.AddComponent<Button>();
             b.targetGraphic = buy;
             b.interactable = !maxed && d.shards >= cost;
