@@ -1358,7 +1358,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 218359016}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d1ce22c69d7d39043a994558fbf3703d, type: 3}
+  m_Script: {fileID: 11500000, guid: aa2c0f14314a735448c41c8ba52a6c2a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SafeAreaFitter
 --- !u!1001 &278064387
@@ -12502,51 +12502,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UIPress
   pressedScale: 0.92
---- !u!1 &1388080791
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1388080793}
-  - component: {fileID: 1388080792}
-  m_Layer: 0
-  m_Name: TutorialHintsObject
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1388080792
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1388080791}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 60ccd7e0d44b2ed4fb76b027445e463a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TutorialHints
-  text: {fileID: 0}
---- !u!4 &1388080793
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1388080791}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 523.3659, y: 1048.0106, z: -122.9726}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 1
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1411356083
 GameObject:
   m_ObjectHideFlags: 0
@@ -22506,5 +22461,4 @@ SceneRoots:
   - {fileID: 1991668604}
   - {fileID: 1442539851}
   - {fileID: 2000221265}
-  - {fileID: 1388080793}
   - {fileID: 278064387}
