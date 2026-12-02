@@ -15,6 +15,7 @@ public class VaultUI : MonoBehaviour
     public Button doneButton;
     public Sprite cellSprite;
     public Sprite buttonSprite;
+    public Sprite goldButtonSprite;
 
     [Header("HUD Button")]
     public Button vaultButton;
@@ -25,12 +26,14 @@ public class VaultUI : MonoBehaviour
     public System.Action OnClosed;
 
     readonly List<GameObject> spawned = new List<GameObject>();
+    TMP_Text doneLabel;
 
     void Awake()
     {
         if (panel != null) panel.SetActive(false);
         if (rotateButton != null) rotateButton.gameObject.SetActive(false);
         if (cancelButton != null) cancelButton.gameObject.SetActive(false);
+        if (doneButton != null) doneLabel = doneButton.GetComponentInChildren<TMP_Text>(true);
     }
 
     void Start()
@@ -104,108 +107,135 @@ public class VaultUI : MonoBehaviour
         spawned.Clear();
 
         var inv = VaultInventory.Instance;
-        if (inv == null) return;
+        if (inv == null || gridRoot == null) return;
 
         var weapons = inv.Owned(SkillKind.Weapon);
         var magics = inv.Owned(SkillKind.Magic);
 
         if (infoText != null)
-            infoText.text = "EQUIP A WEAPON  |  CAST A READY MAGIC SKILL ON CLOSE";
+            infoText.text = "SKILL VAULT";
 
         if (readoutText != null)
         {
             var activeDef = SkillLibrary.Get(inv.ActiveWeapon);
             string pendingName = inv.HasPendingCast ? SkillLibrary.Get(inv.PendingCast).name : "None";
-            readoutText.text = "Active Weapon: " + (activeDef != null ? activeDef.name : "None")
-                             + "     Queued Magic: " + pendingName;
+            readoutText.text = "Active Weapon: <color=#FFC24A>" + (activeDef != null ? activeDef.name : "None") + "</color>"
+                             + "     |     Queued Magic: <color=#19E6FF>" + pendingName + "</color>";
         }
 
-        var entries = new List<SkillId>();
-        foreach (var w in weapons) entries.Add(w);
-        foreach (var m in magics) entries.Add(m);
+        if (doneLabel != null)
+            doneLabel.text = inv.HasPendingCast ? "CAST & RESUME" : "RESUME";
 
-        float rowW = 920f;
-        float rowH = 115f;
-        float gap = 14f;
-        int n = entries.Count;
+        // 2-Column Landscape Layout: Left = Weapons, Right = Magic Skills
+        float colW = 580f;
+        float colX = 305f;
+        float headerY = 205f;
+        float startY = 125f;
+        float rowH = 126f;
+        float gap = 16f;
 
-        for (int i = 0; i < n; i++)
+        MakeText(gridRoot, "WEAPONS", new Vector2(-colX, headerY), new Vector2(colW, 44f), 32,
+            new Color32(255, 194, 74, 255), TextAlignmentOptions.Left, spawned);
+        MakeText(gridRoot, "MAGIC SKILLS", new Vector2(colX, headerY), new Vector2(colW, 44f), 32,
+            new Color32(25, 230, 255, 255), TextAlignmentOptions.Left, spawned);
+
+        for (int i = 0; i < weapons.Count; i++)
+            SpawnCard(weapons[i], inv, new Vector2(-colX, startY - i * (rowH + gap)), colW, rowH);
+
+        if (magics.Count == 0)
         {
-            SkillId id = entries[i];
-            var def = SkillLibrary.Get(id);
-            int lv = inv.Level(id);
-            float y = ((n - 1) * 0.5f - i) * (rowH + gap);
-
-            var row = MakeImage("SkillRow", gridRoot, new Vector2(0f, y), new Vector2(rowW, rowH),
-                new Color(0.12f, 0.19f, 0.32f, 0.95f), cellSprite);
-            spawned.Add(row.gameObject);
-
-            float textW = rowW - 280f;
-            float textX = -rowW * 0.5f + 24f + textW * 0.5f;
-            string kindTag = def.kind == SkillKind.Weapon ? "[WEAPON] " : "[MAGIC] ";
-            MakeText(row.rectTransform, kindTag + def.name + "   Lv " + lv,
-                new Vector2(textX, 22f), new Vector2(textW, 44f), 32, def.color, TextAlignmentOptions.Left);
-            MakeText(row.rectTransform, SkillLibrary.Describe(id, lv),
-                new Vector2(textX, -22f), new Vector2(textW, 40f), 24,
-                new Color32(244, 248, 255, 255), TextAlignmentOptions.Left);
-
-            Sprite btnSpr = buttonSprite != null ? buttonSprite : cellSprite;
-            string btnLabel;
-            bool interactable;
-            Color btnColor;
-
-            if (def.kind == SkillKind.Weapon)
-            {
-                bool equipped = inv.ActiveWeapon == id;
-                btnLabel = equipped ? "EQUIPPED" : "EQUIP";
-                interactable = !equipped;
-                btnColor = equipped ? new Color(0.95f, 0.72f, 0.25f, 1f) : new Color(0.22f, 0.62f, 0.36f, 1f);
-            }
-            else
-            {
-                bool queued = inv.HasPendingCast && inv.PendingCast == id;
-                bool ready = inv.MagicReady(id);
-                if (queued)
-                {
-                    btnLabel = "QUEUED";
-                    interactable = false;
-                    btnColor = new Color(0.95f, 0.72f, 0.25f, 1f);
-                }
-                else if (ready)
-                {
-                    btnLabel = "CAST";
-                    interactable = true;
-                    btnColor = new Color(0.2f, 0.65f, 0.95f, 1f);
-                }
-                else
-                {
-                    btnLabel = Mathf.CeilToInt(inv.MagicCooldownRemaining(id)) + "s";
-                    interactable = false;
-                    btnColor = new Color(0.3f, 0.34f, 0.42f, 1f);
-                }
-            }
-
-            var btnImg = MakeImage("ActionBtn", row.rectTransform, new Vector2(rowW * 0.5f - 130f, 0f),
-                new Vector2(210f, 78f), btnColor, btnSpr);
-            var btn = btnImg.gameObject.AddComponent<Button>();
-            btn.targetGraphic = btnImg;
-            btn.interactable = interactable;
-            MakeText(btnImg.rectTransform, btnLabel, Vector2.zero, new Vector2(210f, 78f), 28,
-                Color.white, TextAlignmentOptions.Center);
-
-            SkillId captured = id;
-            SkillKind capturedKind = def.kind;
-            btn.onClick.AddListener(() =>
-            {
-                if (capturedKind == SkillKind.Weapon) inv.SetActiveWeapon(captured);
-                else inv.QueueCast(captured);
-                SoundManager.Play(Sfx.Click);
-                Refresh();
-            });
+            var empty = MakeImage("EmptyMagic", gridRoot, new Vector2(colX, startY), new Vector2(colW, rowH),
+                new Color(0.10f, 0.16f, 0.28f, 0.7f), cellSprite, true);
+            spawned.Add(empty.gameObject);
+            MakeText(empty.rectTransform, "Level up to unlock Magic Skills!", Vector2.zero, new Vector2(colW - 40f, 60f),
+                26, new Color(0.75f, 0.82f, 0.95f, 0.85f), TextAlignmentOptions.Center, null);
+        }
+        else
+        {
+            for (int i = 0; i < magics.Count; i++)
+                SpawnCard(magics[i], inv, new Vector2(colX, startY - i * (rowH + gap)), colW, rowH);
         }
     }
 
-    Image MakeImage(string objName, RectTransform parent, Vector2 pos, Vector2 size, Color color, Sprite sprite)
+    void SpawnCard(SkillId id, VaultInventory inv, Vector2 pos, float w, float h)
+    {
+        var def = SkillLibrary.Get(id);
+        int lv = inv.Level(id);
+
+        var card = MakeImage("SkillCard_" + def.name, gridRoot, pos, new Vector2(w, h),
+            new Color(0.11f, 0.18f, 0.31f, 0.96f), cellSprite, true);
+        spawned.Add(card.gameObject);
+
+        // Left accent strip
+        MakeImage("Accent", card.rectTransform, new Vector2(-w * 0.5f + 10f, 0f), new Vector2(10f, h - 20f),
+            def.color, null, false);
+
+        float textW = w - 215f;
+        float textX = -w * 0.5f + 30f + textW * 0.5f;
+
+        MakeText(card.rectTransform, def.name + "  <color=#FFC24A>Lv " + lv + "</color>",
+            new Vector2(textX, 24f), new Vector2(textW, 42f), 30, Color.white, TextAlignmentOptions.Left, null);
+        MakeText(card.rectTransform, SkillLibrary.Describe(id, lv),
+            new Vector2(textX, -22f), new Vector2(textW, 46f), 22,
+            new Color32(215, 228, 248, 255), TextAlignmentOptions.Left, null);
+
+        string btnLabel;
+        bool interactable;
+        Sprite btnSpr;
+        Color btnTint = Color.white;
+
+        if (def.kind == SkillKind.Weapon)
+        {
+            bool equipped = inv.ActiveWeapon == id;
+            btnLabel = equipped ? "EQUIPPED" : "EQUIP";
+            interactable = !equipped;
+            btnSpr = equipped ? (goldButtonSprite != null ? goldButtonSprite : cellSprite) : (buttonSprite != null ? buttonSprite : cellSprite);
+            if (buttonSprite == null && !equipped) btnTint = new Color(0.22f, 0.62f, 0.36f, 1f);
+        }
+        else
+        {
+            bool queued = inv.HasPendingCast && inv.PendingCast == id;
+            bool ready = inv.MagicReady(id);
+            if (queued)
+            {
+                btnLabel = "QUEUED";
+                interactable = false;
+                btnSpr = goldButtonSprite != null ? goldButtonSprite : cellSprite;
+            }
+            else if (ready)
+            {
+                btnLabel = "CAST";
+                interactable = true;
+                btnSpr = buttonSprite != null ? buttonSprite : cellSprite;
+                if (buttonSprite == null) btnTint = new Color(0.2f, 0.65f, 0.95f, 1f);
+            }
+            else
+            {
+                btnLabel = Mathf.CeilToInt(inv.MagicCooldownRemaining(id)) + "s";
+                interactable = false;
+                btnSpr = cellSprite;
+                btnTint = new Color(0.25f, 0.30f, 0.40f, 1f);
+            }
+        }
+
+        var btnImg = MakeImage("ActionBtn", card.rectTransform, new Vector2(w * 0.5f - 96f, 0f),
+            new Vector2(158f, 76f), btnTint, btnSpr, true);
+        var btn = btnImg.gameObject.AddComponent<Button>();
+        btn.targetGraphic = btnImg;
+        btn.interactable = interactable;
+        MakeText(btnImg.rectTransform, btnLabel, Vector2.zero, new Vector2(150f, 70f), 25,
+            Color.white, TextAlignmentOptions.Center, null);
+
+        btn.onClick.AddListener(() =>
+        {
+            if (def.kind == SkillKind.Weapon) inv.SetActiveWeapon(id);
+            else inv.QueueCast(id);
+            SoundManager.Play(Sfx.Click);
+            Refresh();
+        });
+    }
+
+    Image MakeImage(string objName, RectTransform parent, Vector2 pos, Vector2 size, Color color, Sprite sprite, bool sliced)
     {
         var go = new GameObject(objName, typeof(RectTransform), typeof(Image));
         var rt = (RectTransform)go.transform;
@@ -217,12 +247,12 @@ public class VaultUI : MonoBehaviour
         rt.sizeDelta = size;
         var img = go.GetComponent<Image>();
         img.sprite = sprite;
-        img.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
+        img.type = (sprite != null && sliced) ? Image.Type.Sliced : Image.Type.Simple;
         img.color = color;
         return img;
     }
 
-    void MakeText(RectTransform parent, string text, Vector2 pos, Vector2 size, float fontSize, Color color, TextAlignmentOptions align)
+    void MakeText(RectTransform parent, string text, Vector2 pos, Vector2 size, float fontSize, Color color, TextAlignmentOptions align, List<GameObject> track)
     {
         var go = new GameObject("Text", typeof(RectTransform));
         var rt = (RectTransform)go.transform;
@@ -239,5 +269,6 @@ public class VaultUI : MonoBehaviour
         t.alignment = align;
         t.color = color;
         t.raycastTarget = false;
+        if (track != null) track.Add(go);
     }
 }
