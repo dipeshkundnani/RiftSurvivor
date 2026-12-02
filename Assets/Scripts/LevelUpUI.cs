@@ -10,13 +10,11 @@ public class LevelUpUI : MonoBehaviour
     public Button[] cardButtons;
     public TMP_Text[] cardTitles;
     public TMP_Text[] cardDescs;
-    public VaultUI vaultUI;
 
     class Choice
     {
         public string title;
         public string desc;
-        public bool isRelic;
         public Action apply;
     }
 
@@ -65,33 +63,43 @@ public class LevelUpUI : MonoBehaviour
         var move = PlayerLevel.Instance.GetComponent<PlayerMove3D>();
         if (move != null) move.SetInput(Vector2.zero);
 
-        var choices = new List<Choice>();
-        var unplaced = new List<RelicDef>();
-        foreach (var d in RelicLibrary.All)
-            if (!VaultManager.Instance.Grid.Has(d.id)) unplaced.Add(d);
-
-        if (unplaced.Count > 0 && vaultUI != null)
+        var skillChoices = new List<Choice>();
+        var inv = VaultInventory.Instance;
+        if (inv != null)
         {
-            Shuffle(unplaced);
-            int n = Mathf.Min(3, unplaced.Count);
-            for (int i = 0; i < n; i++)
+            foreach (var d in SkillLibrary.All)
             {
-                var def = unplaced[i];
-                choices.Add(new Choice
+                var captured = d;
+                if (!inv.Owns(d.id))
                 {
-                    title = def.name + " (" + def.width + "x" + def.height + ")",
-                    desc = def.blurb,
-                    isRelic = true,
-                    apply = () => ChooseRelic(def)
-                });
+                    skillChoices.Add(new Choice
+                    {
+                        title = d.name + " (NEW)",
+                        desc = d.blurb + "\n" + SkillLibrary.Describe(d.id, 1),
+                        apply = () => inv.Add(captured.id)
+                    });
+                }
+                else if (inv.CanUpgrade(d.id))
+                {
+                    int nextLv = inv.Level(d.id) + 1;
+                    skillChoices.Add(new Choice
+                    {
+                        title = d.name + " Lv " + nextLv,
+                        desc = SkillLibrary.Describe(d.id, nextLv),
+                        apply = () => inv.Upgrade(captured.id)
+                    });
+                }
             }
         }
-        else
-        {
-            var picks = new List<Choice>(statPool);
-            Shuffle(picks);
-            for (int i = 0; i < 3; i++) choices.Add(picks[i]);
-        }
+
+        Shuffle(skillChoices);
+        var stats = new List<Choice>(statPool);
+        Shuffle(stats);
+
+        var choices = new List<Choice>();
+        int skillTake = Mathf.Min(2, skillChoices.Count);
+        for (int i = 0; i < skillTake; i++) choices.Add(skillChoices[i]);
+        for (int i = 0; i < stats.Count && choices.Count < 3; i++) choices.Add(stats[i]);
 
         for (int i = 0; i < cardButtons.Length; i++)
         {
@@ -113,24 +121,10 @@ public class LevelUpUI : MonoBehaviour
     void Choose(Choice c)
     {
         c.apply();
-        if (c.isRelic) return;
+        SoundManager.Play(Sfx.Place);
         panel.SetActive(false);
         IsOpen = false;
         Time.timeScale = 1f;
-        PlayerLevel.Instance.OnCardChosen();
-    }
-
-    void ChooseRelic(RelicDef def)
-    {
-        panel.SetActive(false);
-        vaultUI.OnClosed = AfterVault;
-        vaultUI.OpenWithRelic(def);
-    }
-
-    void AfterVault()
-    {
-        vaultUI.OnClosed = null;
-        IsOpen = false;
         PlayerLevel.Instance.OnCardChosen();
     }
 }

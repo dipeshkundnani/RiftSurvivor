@@ -13,6 +13,9 @@ public class AutoShoot : MonoBehaviour
         timer -= Time.deltaTime;
         if (timer > 0f) return;
 
+        var inv = VaultInventory.Instance;
+        if (inv != null && inv.ActiveWeapon != SkillId.Bow) return;
+
         EnemyHealth target = FindTarget();
         if (target == null) return;
 
@@ -20,30 +23,22 @@ public class AutoShoot : MonoBehaviour
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.01f) return;
 
-        WeaponResult bow = null;
-        float speedBonus = 0f;
-        var vm = VaultManager.Instance;
-        if (vm != null && vm.Summary != null)
-        {
-            speedBonus = vm.Summary.attackSpeedBonus;
-            foreach (var w in vm.Summary.weapons)
-                if (w.relic.def.id == RelicId.StarlightBow) bow = w;
-        }
+        int bowLevel = inv != null ? inv.Level(SkillId.Bow) : 1;
+        float bowMult = SkillLibrary.BowDamageMult(bowLevel);
+        int count = 1 + SkillLibrary.BowExtraArrows(bowLevel);
 
-        int count = 1 + (bow != null ? bow.extraProjectiles : 0);
         for (int i = 0; i < count; i++)
         {
             float offset = (i - (count - 1) * 0.5f) * 9f;
             var b = Instantiate(bulletPrefab, transform.position, Quaternion.LookRotation(dir) * Quaternion.Euler(0f, offset, 0f));
-            b.damage *= damageMultiplier * (1f + (bow != null ? bow.damageBonus : 0f));
+            b.damage *= damageMultiplier * bowMult;
             b.pierce = 1;
-            if (bow != null && bow.burn) { b.burnDps = 6f; b.burnTime = 3f; }
-            if (bow != null && bow.slow > 0f) { b.slow = bow.slow; b.chillTime = 2f; }
             b.AimAt(target);
         }
 
+        float speedMult = SkillCombat.Instance != null ? SkillCombat.Instance.SpeedMultiplier : 1f;
         SoundManager.Play(Sfx.Shoot, 0.6f);
-        timer = 1f / (fireRate * (1f + speedBonus));
+        timer = 1f / (fireRate * speedMult);
     }
 
     EnemyHealth FindTarget()

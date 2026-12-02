@@ -33,8 +33,6 @@ public class PlayerHealth : MonoBehaviour
     public void TakeDamage(float dmg)
     {
         if (IsDead || Invulnerable) return;
-        if (VaultManager.Instance != null && VaultManager.Instance.Summary != null)
-        dmg *= 1f - VaultManager.Instance.Summary.armorBonus;
         health = Mathf.Max(0f, health - dmg);
         SoundManager.Play(Sfx.Hurt);
         UpdateBar();
