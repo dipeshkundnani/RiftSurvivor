@@ -29,20 +29,12 @@ public class PlayerLevel : MonoBehaviour
         {
             xp -= XpNeeded();
             level++;
-            if (level == 6) ExpandVault();
             pending++;
         }
         UpdateUI();
         if (pending > 0 && levelUpUI != null && !levelUpUI.IsOpen) OpenNext();
     }
 
-    void ExpandVault()
-    {
-        var vm = VaultManager.Instance;
-        if (vm == null) return;
-        vm.Grid.Expand(5, 5);
-        vm.Recalculate();
-    }
     void OpenNext()
     {
         pending--;

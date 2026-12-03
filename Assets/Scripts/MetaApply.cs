@@ -18,13 +18,7 @@ public class MetaApply : MonoBehaviour
         var shoot = GetComponent<AutoShoot>();
         if (shoot != null) shoot.damageMultiplier *= 1f + 0.10f * d.might;
 
-        if (d.grid > 0 && VaultManager.Instance != null)
-        {
-            VaultManager.Instance.Grid.Expand(5, 5);
-            VaultManager.Instance.Recalculate();
-        }
-
         Debug.Log("Sanctuary applied: vitality " + d.vitality + ", velocity " + d.velocity
-                  + ", magnet " + d.magnet + ", might " + d.might + ", grid " + d.grid);
+                  + ", magnet " + d.magnet + ", might " + d.might);
     }
 }

@@ -14,60 +14,65 @@ public class VaultUI : MonoBehaviour
     public Button cancelButton;
     public Button doneButton;
     public Sprite cellSprite;
-    public float cellSize = 150f;
-    public float spacing = 8f;
+    public Sprite buttonSprite;
+    public Sprite goldButtonSprite;
+
+    [Header("HUD Button")]
+    public Button vaultButton;
+    public Image vaultCooldownFill;
+    public TMP_Text vaultButtonText;
 
     public bool IsOpen { get; private set; }
     public System.Action OnClosed;
 
-    RelicDef held;
-    bool heldRotated;
-    PlacedRelic origin;
-    RelicDef pendingNew;
-    string notice = "";
     readonly List<GameObject> spawned = new List<GameObject>();
-
-    VaultGrid Grid { get { return VaultManager.Instance.Grid; } }
-    float Step { get { return cellSize + spacing; } }
+    TMP_Text doneLabel;
 
     void Awake()
     {
         if (panel != null) panel.SetActive(false);
+        if (rotateButton != null) rotateButton.gameObject.SetActive(false);
+        if (cancelButton != null) cancelButton.gameObject.SetActive(false);
+        if (doneButton != null) doneLabel = doneButton.GetComponentInChildren<TMP_Text>(true);
     }
 
     void Start()
     {
-        rotateButton.onClick.AddListener(Rotate);
-        cancelButton.onClick.AddListener(Cancel);
-        doneButton.onClick.AddListener(Done);
+        if (doneButton != null) doneButton.onClick.AddListener(Close);
+        if (vaultButton != null) vaultButton.onClick.AddListener(Open);
     }
 
-    #if UNITY_EDITOR
     void Update()
     {
-        if (IsOpen) return;
-        var k = Keyboard.current;
-        if (k != null && k.vKey.wasPressedThisFrame) OpenTest();
-    }
-    #endif
-
-    public void OpenTest()
-    {
-        if (Time.timeScale == 0f) return;
-        RelicDef next = null;
-        foreach (var d in RelicLibrary.All)
+        var inv = VaultInventory.Instance;
+        if (vaultButton != null && inv != null)
         {
-            if (!Grid.Has(d.id))
-            {
-                next = d;
-                break;
-            }
+            bool ready = inv.CanOpen && !IsOpen;
+            vaultButton.interactable = ready;
+            if (vaultCooldownFill != null)
+                vaultCooldownFill.fillAmount = 1f - Mathf.Clamp01(inv.OpenCooldownRemaining / inv.openCooldown);
+            if (vaultButtonText != null)
+                vaultButtonText.text = inv.CanOpen ? "VAULT" : Mathf.CeilToInt(inv.OpenCooldownRemaining) + "s";
         }
-        OpenWithRelic(next);
+
+        #if UNITY_EDITOR
+        var k = Keyboard.current;
+        if (k != null && k.vKey.wasPressedThisFrame)
+        {
+            if (IsOpen) Close();
+            else Open();
+        }
+        #endif
     }
 
-    public void OpenWithRelic(RelicDef def)
+    public void Open()
     {
+        if (IsOpen || Time.timeScale == 0f) return;
+        var ph = PlayerHealth.Instance;
+        if (ph != null && ph.IsDead) return;
+        var inv = VaultInventory.Instance;
+        if (inv == null || !inv.CanOpen) return;
+
         var level = PlayerLevel.Instance;
         if (level != null)
         {
@@ -75,146 +80,24 @@ public class VaultUI : MonoBehaviour
             if (move != null) move.SetInput(Vector2.zero);
         }
 
-        held = def;
-        heldRotated = false;
-        origin = null;
-        pendingNew = null;
-        notice = "";
         IsOpen = true;
-        panel.SetActive(true);
+        if (panel != null) panel.SetActive(true);
         Time.timeScale = 0f;
+        SoundManager.Play(Sfx.Click);
         Refresh();
     }
 
-    void Close()
+    public void Close()
     {
+        if (!IsOpen) return;
         IsOpen = false;
-        panel.SetActive(false);
+        if (panel != null) panel.SetActive(false);
         Time.timeScale = 1f;
+
+        var inv = VaultInventory.Instance;
+        if (inv != null) inv.StartOpenCooldown();
+        if (SkillCombat.Instance != null) SkillCombat.Instance.TryCastPending();
         if (OnClosed != null) OnClosed();
-    }
-
-    void Done()
-    {
-        if (held != null || pendingNew != null) return;
-        Close();
-    }
-
-    void Rotate()
-    {
-        if (held == null) return;
-        heldRotated = !heldRotated;
-        Refresh();
-    }
-
-    void Cancel()
-    {
-        if (held == null || origin == null) return;
-        Grid.Place(origin.def, origin.rotated, origin.x, origin.y);
-        origin = null;
-        if (pendingNew != null)
-        {
-            held = pendingNew;
-            heldRotated = false;
-            pendingNew = null;
-        }
-        else held = null;
-        VaultManager.Instance.Recalculate();
-        Refresh();
-    }
-
-    void PickUp(PlacedRelic p)
-    {
-        if (held != null && origin == null) pendingNew = held;
-        Grid.Remove(p);
-        held = p.def;
-        heldRotated = p.rotated;
-        origin = p;
-        VaultManager.Instance.Recalculate();
-        Refresh();
-    }
-
-    void OnCellTapped(int cx, int cy)
-    {
-        var at = Grid.At(cx, cy);
-
-        if (held != null)
-        {
-            if (at != null)
-            {
-                if (origin == null)
-                {
-                    PickUp(at);
-                }
-                else
-                {
-                    notice = "Place the skill you are holding first.";
-                    Refresh();
-                }
-                return;
-            }
-            TryPlaceHeld(cx, cy);
-            return;
-        }
-
-        if (at != null) PickUp(at);
-    }
-
-    void TryPlaceHeld(int cx, int cy)
-    {
-        int ax;
-        int ay;
-        if (!FindCovering(cx, cy, out ax, out ay))
-        {
-            notice = "It does not fit there. Pick a green cell or rotate.";
-            Refresh();
-            return;
-        }
-
-        Grid.Place(held, heldRotated, ax, ay);
-        SoundManager.Play(Sfx.Place);
-
-        if (origin != null && pendingNew != null)
-        {
-            held = pendingNew;
-            heldRotated = false;
-            pendingNew = null;
-        }
-        else held = null;
-        origin = null;
-
-        VaultManager.Instance.Recalculate();
-        Refresh();
-    }
-
-    bool FindCovering(int cx, int cy, out int ax, out int ay)
-    {
-        int w = heldRotated ? held.height : held.width;
-        int h = heldRotated ? held.width : held.height;
-        for (int dy = 0; dy < h; dy++)
-        {
-            for (int dx = 0; dx < w; dx++)
-            {
-                int x = cx - dx;
-                int y = cy - dy;
-                if (Grid.CanPlace(held, heldRotated, x, y))
-                {
-                    ax = x;
-                    ay = y;
-                    return true;
-                }
-            }
-        }
-        ax = 0;
-        ay = 0;
-        return false;
-    }
-
-    Vector2 CellPos(int cx, int cy)
-    {
-        float px = (cx - (Grid.Width - 1) * 0.5f) * Step;
-        float py = ((Grid.Height - 1) * 0.5f - cy) * Step;
-        return new Vector2(px, py);
     }
 
     void Refresh()
@@ -223,73 +106,136 @@ public class VaultUI : MonoBehaviour
             if (o != null) Destroy(o);
         spawned.Clear();
 
-        var grid = Grid;
-        bool anyValid = false;
+        var inv = VaultInventory.Instance;
+        if (inv == null || gridRoot == null) return;
 
-        for (int cy = 0; cy < grid.Height; cy++)
+        var weapons = inv.Owned(SkillKind.Weapon);
+        var magics = inv.Owned(SkillKind.Magic);
+
+        if (infoText != null)
+            infoText.text = "SKILL VAULT";
+
+        if (readoutText != null)
         {
-            for (int cx = 0; cx < grid.Width; cx++)
+            var activeDef = SkillLibrary.Get(inv.ActiveWeapon);
+            string pendingName = inv.HasPendingCast ? SkillLibrary.Get(inv.PendingCast).name : "None";
+            readoutText.text = "Active Weapon: <color=#FFC24A>" + (activeDef != null ? activeDef.name : "None") + "</color>"
+                             + "     |     Queued Magic: <color=#19E6FF>" + pendingName + "</color>";
+        }
+
+        if (doneLabel != null)
+            doneLabel.text = inv.HasPendingCast ? "CAST & RESUME" : "RESUME";
+
+        // 2-Column Landscape Layout: Left = Weapons, Right = Magic Skills
+        float colW = 580f;
+        float colX = 305f;
+        float headerY = 205f;
+        float startY = 125f;
+        float rowH = 126f;
+        float gap = 16f;
+
+        MakeText(gridRoot, "WEAPONS", new Vector2(-colX, headerY), new Vector2(colW, 44f), 32,
+            new Color32(255, 194, 74, 255), TextAlignmentOptions.Left, spawned);
+        MakeText(gridRoot, "MAGIC SKILLS", new Vector2(colX, headerY), new Vector2(colW, 44f), 32,
+            new Color32(25, 230, 255, 255), TextAlignmentOptions.Left, spawned);
+
+        for (int i = 0; i < weapons.Count; i++)
+            SpawnCard(weapons[i], inv, new Vector2(-colX, startY - i * (rowH + gap)), colW, rowH);
+
+        if (magics.Count == 0)
+        {
+            var empty = MakeImage("EmptyMagic", gridRoot, new Vector2(colX, startY), new Vector2(colW, rowH),
+                new Color(0.10f, 0.16f, 0.28f, 0.7f), cellSprite, true);
+            spawned.Add(empty.gameObject);
+            MakeText(empty.rectTransform, "Level up to unlock Magic Skills!", Vector2.zero, new Vector2(colW - 40f, 60f),
+                26, new Color(0.75f, 0.82f, 0.95f, 0.85f), TextAlignmentOptions.Center, null);
+        }
+        else
+        {
+            for (int i = 0; i < magics.Count; i++)
+                SpawnCard(magics[i], inv, new Vector2(colX, startY - i * (rowH + gap)), colW, rowH);
+        }
+    }
+
+    void SpawnCard(SkillId id, VaultInventory inv, Vector2 pos, float w, float h)
+    {
+        var def = SkillLibrary.Get(id);
+        int lv = inv.Level(id);
+
+        var card = MakeImage("SkillCard_" + def.name, gridRoot, pos, new Vector2(w, h),
+            new Color(0.11f, 0.18f, 0.31f, 0.96f), cellSprite, true);
+        spawned.Add(card.gameObject);
+
+        // Left accent strip
+        MakeImage("Accent", card.rectTransform, new Vector2(-w * 0.5f + 10f, 0f), new Vector2(10f, h - 20f),
+            def.color, null, false);
+
+        float textW = w - 215f;
+        float textX = -w * 0.5f + 30f + textW * 0.5f;
+
+        MakeText(card.rectTransform, def.name + "  <color=#FFC24A>Lv " + lv + "</color>",
+            new Vector2(textX, 24f), new Vector2(textW, 42f), 30, Color.white, TextAlignmentOptions.Left, null);
+        MakeText(card.rectTransform, SkillLibrary.Describe(id, lv),
+            new Vector2(textX, -22f), new Vector2(textW, 46f), 22,
+            new Color32(215, 228, 248, 255), TextAlignmentOptions.Left, null);
+
+        string btnLabel;
+        bool interactable;
+        Sprite btnSpr;
+        Color btnTint = Color.white;
+
+        if (def.kind == SkillKind.Weapon)
+        {
+            bool equipped = inv.ActiveWeapon == id;
+            btnLabel = equipped ? "EQUIPPED" : "EQUIP";
+            interactable = !equipped;
+            btnSpr = equipped ? (goldButtonSprite != null ? goldButtonSprite : cellSprite) : (buttonSprite != null ? buttonSprite : cellSprite);
+            if (buttonSprite == null && !equipped) btnTint = new Color(0.22f, 0.62f, 0.36f, 1f);
+        }
+        else
+        {
+            bool queued = inv.HasPendingCast && inv.PendingCast == id;
+            bool ready = inv.MagicReady(id);
+            if (queued)
             {
-                int x = cx;
-                int y = cy;
-                Color col = new Color(0.12f, 0.19f, 0.32f, 1f);
-                if (held != null && grid.At(cx, cy) == null)
-                {
-                    int ax;
-                    int ay;
-                    if (FindCovering(cx, cy, out ax, out ay))
-                    {
-                        col = new Color(0.22f, 0.62f, 0.36f, 1f);
-                        anyValid = true;
-                    }
-                }
-                var cell = MakeImage("Cell", gridRoot, CellPos(cx, cy), new Vector2(cellSize, cellSize), col);
-                var btn = cell.gameObject.AddComponent<Button>();
-                btn.targetGraphic = cell;
-                btn.onClick.AddListener(() => OnCellTapped(x, y));
-                spawned.Add(cell.gameObject);
+                btnLabel = "QUEUED";
+                interactable = false;
+                btnSpr = goldButtonSprite != null ? goldButtonSprite : cellSprite;
+            }
+            else if (ready)
+            {
+                btnLabel = "CAST";
+                interactable = true;
+                btnSpr = buttonSprite != null ? buttonSprite : cellSprite;
+                if (buttonSprite == null) btnTint = new Color(0.2f, 0.65f, 0.95f, 1f);
+            }
+            else
+            {
+                btnLabel = Mathf.CeilToInt(inv.MagicCooldownRemaining(id)) + "s";
+                interactable = false;
+                btnSpr = cellSprite;
+                btnTint = new Color(0.25f, 0.30f, 0.40f, 1f);
             }
         }
 
-        foreach (var p in grid.Placed)
+        var btnImg = MakeImage("ActionBtn", card.rectTransform, new Vector2(w * 0.5f - 96f, 0f),
+            new Vector2(158f, 76f), btnTint, btnSpr, true);
+        var btn = btnImg.gameObject.AddComponent<Button>();
+        btn.targetGraphic = btnImg;
+        btn.interactable = interactable;
+        MakeText(btnImg.rectTransform, btnLabel, Vector2.zero, new Vector2(150f, 70f), 25,
+            Color.white, TextAlignmentOptions.Center, null);
+
+        btn.onClick.AddListener(() =>
         {
-            Vector2 a = CellPos(p.x, p.y);
-            Vector2 b = CellPos(p.x + p.Width - 1, p.y + p.Height - 1);
-            Vector2 size = new Vector2(p.Width * cellSize + (p.Width - 1) * spacing,
-                                       p.Height * cellSize + (p.Height - 1) * spacing);
-            var img = MakeImage("Relic", gridRoot, (a + b) * 0.5f, size, p.def.color);
-            var btn = img.gameObject.AddComponent<Button>();
-            btn.targetGraphic = img;
-            PlacedRelic captured = p;
-            btn.onClick.AddListener(() => OnCellTapped(captured.x, captured.y));
-            MakeLabel(img.rectTransform, p.def.name, size);
-            spawned.Add(img.gameObject);
-        }
-
-        if (held != null && !anyValid && string.IsNullOrEmpty(notice))
-            notice = "No green cells. Rotate it, or tap another skill to move it.";
-
-        string info;
-        if (held != null)
-            info = (origin == null ? "Place: " : "Moving: ") + held.name + (heldRotated ? " (rotated)" : "")
-                   + "\nTap a green cell. Use Rotate to turn it.";
-        else
-            info = "Tap a skill to pick it up and move it.";
-        if (pendingNew != null) info += "\nWaiting to be placed: " + pendingNew.name;
-        if (!string.IsNullOrEmpty(notice))
-        {
-            info += "\n" + notice;
-            notice = "";
-        }
-        infoText.text = info;
-
-        readoutText.text = VaultCalc.Describe(VaultManager.Instance.Summary);
-        rotateButton.interactable = held != null;
-        cancelButton.interactable = held != null && origin != null;
-        doneButton.interactable = held == null && pendingNew == null;
+            if (def.kind == SkillKind.Weapon) inv.SetActiveWeapon(id);
+            else inv.QueueCast(id);
+            SoundManager.Play(Sfx.Click);
+            Refresh();
+        });
     }
 
-    Image MakeImage(string objName, RectTransform parent, Vector2 pos, Vector2 size, Color color)
+    Image MakeImage(string objName, RectTransform parent, Vector2 pos, Vector2 size, Color color, Sprite sprite, bool sliced)
     {
         var go = new GameObject(objName, typeof(RectTransform), typeof(Image));
         var rt = (RectTransform)go.transform;
@@ -300,28 +246,29 @@ public class VaultUI : MonoBehaviour
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
         var img = go.GetComponent<Image>();
-        img.sprite = cellSprite;
-        img.type = Image.Type.Sliced;
+        img.sprite = sprite;
+        img.type = (sprite != null && sliced) ? Image.Type.Sliced : Image.Type.Simple;
         img.color = color;
         return img;
     }
 
-    void MakeLabel(RectTransform parent, string text, Vector2 size)
+    void MakeText(RectTransform parent, string text, Vector2 pos, Vector2 size, float fontSize, Color color, TextAlignmentOptions align, List<GameObject> track)
     {
-        var go = new GameObject("Label", typeof(RectTransform));
+        var go = new GameObject("Text", typeof(RectTransform));
         var rt = (RectTransform)go.transform;
         rt.SetParent(parent, false);
         rt.anchorMin = new Vector2(0.5f, 0.5f);
         rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = Vector2.zero;
+        rt.anchoredPosition = pos;
         rt.sizeDelta = size;
         var t = go.AddComponent<TextMeshProUGUI>();
         t.text = text;
-        t.fontSize = 30;
+        t.fontSize = fontSize;
         t.fontStyle = FontStyles.Bold;
-        t.alignment = TextAlignmentOptions.Center;
-        t.color = new Color(0.08f, 0.12f, 0.2f);
+        t.alignment = align;
+        t.color = color;
         t.raycastTarget = false;
+        if (track != null) track.Add(go);
     }
 }
