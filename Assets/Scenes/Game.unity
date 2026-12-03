@@ -2908,7 +2908,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4283089663
   m_fontColor: {r: 1, g: 0.7607843, b: 0.2901961, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -4487,7 +4487,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294965492
   m_fontColor: {r: 0.95686275, g: 0.972549, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -6976,7 +6976,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294965492
+    rgba: 4294960665
   m_fontColor: {r: 0.09803922, g: 0.9019608, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -22907,6 +22907,7 @@ SceneRoots:
   - {fileID: 371888639}
   - {fileID: 1333157783}
   - {fileID: 442568269}
+  - {fileID: 278064387}
   - {fileID: 1653008877}
   - {fileID: 1508452018}
   - {fileID: 182197136}
@@ -22916,4 +22917,3 @@ SceneRoots:
   - {fileID: 1991668604}
   - {fileID: 1442539851}
   - {fileID: 2000221265}
-  - {fileID: 278064387}
